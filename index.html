@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Interactive 3D Christmas Tree with hand gesture controls">
+    <title>Holiday Magic | Christmas Tree</title>
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Times+New+Roman&display=swap" rel="stylesheet">
+
+    <!-- Styles -->
+    <link rel="stylesheet" href="css/styles.css">
+
+</head>
+<body>
+
+    <!-- Browser Compatibility Warning -->
+    <div id="browser-warning"></div>
+
+    <!-- Loader -->
+    <div id="loader">
+        <div class="spinner"></div>
+        <div class="loading-text">LOADING HOLIDAY MAGIC</div>
+        <div id="error-msg"></div>
+    </div>
+
+    <!-- UI Layer -->
+    <div id="ui-layer">
+        <h1>Merry Christmas</h1>
+
+        <div class="upload-wrapper">
+            <button class="upload-btn" onclick="document.getElementById('file-input').click()">ADD MEMORIES</button>
+            <input type="file" id="file-input" accept="image/*" multiple style="display: none;">
+            <div class="hint-text">
+                Press 'H' to Hide Controls | Keys: 1=Tree, 2=Scatter, 3=Focus
+                <br>Right-click photos to remove them
+            </div>
+        </div>
+    </div>
+
+    <!-- WebGL Container -->
+    <div id="canvas-container"></div>
+
+    <!-- Webcam Container -->
+    <div id="webcam-container">
+        <video id="webcam" autoplay playsinline></video>
+        <canvas id="cv-canvas" width="160" height="120"></canvas>
+    </div>
+
+    <!-- Script Loader with Fallbacks -->
+    <script>
+        // Script Loading Helper with CDN Fallback
+        function loadScriptWithFallback(localPath, cdnPath) {
+            return new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = localPath;
+                script.onload = resolve;
+                script.onerror = () => {
+                    console.warn(`Failed to load ${localPath}, trying CDN: ${cdnPath}`);
+                    const fallbackScript = document.createElement('script');
+                    fallbackScript.src = cdnPath;
+                    fallbackScript.onload = resolve;
+                    fallbackScript.onerror = () => reject(new Error(`Failed to load ${cdnPath}`));
+                    document.head.appendChild(fallbackScript);
+                };
+                document.head.appendChild(script);
+            });
+        }
+
+        // Load dependencies with fallbacks
+        async function loadDependencies() {
+            try {
+                // Three.js Core (r147)
+                await loadScriptWithFallback(
+                    'js/three.min.js',
+                    'https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js'
+                );
+
+                // Three.js Addons
+                const addons = [
+                    { local: 'js/OrbitControls.js', cdn: 'https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js' },
+                    { local: 'js/RoomEnvironment.js', cdn: 'https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/environments/RoomEnvironment.js' },
+                    { local: 'js/CopyShader.js', cdn: 'https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/CopyShader.js' },
+                    { local: 'js/LuminosityHighPassShader.js', cdn: 'https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/LuminosityHighPassShader.js' },
+                    { local: 'js/EffectComposer.js', cdn: 'https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/EffectComposer.js' },
+                    { local: 'js/RenderPass.js', cdn: 'https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/RenderPass.js' },
+                    { local: 'js/ShaderPass.js', cdn: 'https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/ShaderPass.js' },
+                    { local: 'js/UnrealBloomPass.js', cdn: 'https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/UnrealBloomPass.js' }
+                ];
+
+                for (const addon of addons) {
+                    await loadScriptWithFallback(addon.local, addon.cdn);
+                }
+
+                // MediaPipe (optional - will fallback to mouse control)
+                try {
+                    await loadScriptWithFallback(
+                        'js/vision_bundle.js',
+                        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/vision_bundle.js'
+                    );
+
+                    // Try to load local model data if available
+                    const modelScript = document.createElement('script');
+                    modelScript.src = 'js/model_data.js';
+                    modelScript.onerror = () => console.log('No local model data, will use remote');
+                    document.head.appendChild(modelScript);
+                } catch (e) {
+                    console.warn('MediaPipe not loaded, will use mouse controls');
+                }
+
+                // Load application scripts
+                await loadScript('js/config.js');
+                await loadScript('js/utils.js');
+                await loadScript('js/materials.js');
+                await loadScript('js/particle.js');
+                await loadScript('js/gestures.js');
+                await loadScript('js/app.js');
+
+                // Check browser compatibility
+                const compat = Utils.checkBrowserCompatibility();
+                if (!compat.compatible) {
+                    Utils.showBrowserWarning(compat.issues);
+                }
+
+                // Check if Three.js loaded
+                if (typeof THREE === 'undefined') {
+                    throw new Error("Three.js failed to load. Please check your internet connection.");
+                }
+
+                // Initialize app
+                window.app = new App();
+
+            } catch (error) {
+                showError("Failed to load dependencies: " + error.message);
+                console.error(error);
+            }
+        }
+
+        function loadScript(src) {
+            return new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = src;
+                script.onload = resolve;
+                script.onerror = () => reject(new Error(`Failed to load ${src}`));
+                document.head.appendChild(script);
+            });
+        }
+
+        function showError(msg) {
+            const el = document.getElementById('error-msg');
+            if (el) {
+                el.style.display = 'block';
+                el.innerText = msg;
+            }
+            const spinner = document.querySelector('.spinner');
+            if (spinner) spinner.style.display = 'none';
+            console.error(msg);
+        }
+
+        // Start loading when DOM is ready
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', loadDependencies);
+        } else {
+            loadDependencies();
+        }
+    </script>
+</body>
+</html>

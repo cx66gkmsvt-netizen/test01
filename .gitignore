@@ -1,0 +1,40 @@
+# Operating System Files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE and Editor Files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.claude/
+
+# Node modules (if you add npm later)
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Build outputs
+dist/
+build/
+*.log
+
+# Temporary files
+*.tmp
+*.temp
+.cache/
+
+# Large binary files (optional - keep model files if you want)
+# js/model_data.js
+# js/hand_landmarker.task
+# js/vision_bundle.js
+
+# Environment variables
+.env
+.env.local
+
+# Windows Script outputs
+*.ps1.log
